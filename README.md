@@ -24,6 +24,7 @@ npm run dev
 ```
 
 Configure `.env.local` usando [.env.local.example](./.env.local.example).
+Defina `VITE_WHATSAPP_NUMBER` como o número comercial confirmado, com código do país e somente dígitos (8 a 15 dígitos). O botão do WhatsApp permanece desativado enquanto o número não estiver configurado.
 
 ## Validação
 
@@ -49,3 +50,5 @@ A aplicação exige a configuração de:
 Nunca coloque `service_role`, `sb_secret_*` ou segredos privados em variáveis `VITE_*`.
 
 As regras efetivas de autorização são aplicadas por Row Level Security no PostgreSQL.
+
+Antes de qualquer alteração no banco remoto, execute [supabase/audit_schema.sql](./supabase/audit_schema.sql) no SQL Editor e revise tabelas, colunas, funções, triggers, grants e políticas. O SQL aditivo em `supabase/manual/202612010001_incremental_schema.sql` é apenas uma proposta para revisão manual; não execute a migration inicial novamente nem aplique este script sem comparar os resultados da auditoria.

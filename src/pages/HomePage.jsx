@@ -9,6 +9,7 @@ import { Feedback, LoadingState } from "../components/Feedback.jsx";
 import PartnerCarousel from "../components/PartnerCarousel.jsx";
 import SiteFooter from "../components/SiteFooter.jsx";
 import SiteHeader from "../components/SiteHeader.jsx";
+import WhatsAppButton from "../components/WhatsAppButton.jsx";
 
 const operatingAreas = [
   {
@@ -232,6 +233,7 @@ export default function HomePage() {
         </section>
       </main>
       <SiteFooter />
+      <WhatsAppButton />
     </>
   );
 }

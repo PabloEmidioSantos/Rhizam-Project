@@ -14,6 +14,20 @@ export function createAuthService(getClient) {
       return data;
     },
 
+    async requestPasswordReset(email, redirectTo) {
+      const { error } = await getClient().auth.resetPasswordForEmail(email, {
+        redirectTo,
+      });
+
+      if (error) throw error;
+    },
+
+    async updatePassword(password) {
+      const { error } = await getClient().auth.updateUser({ password });
+
+      if (error) throw error;
+    },
+
     async signOut() {
       const { error } = await getClient().auth.signOut();
 
@@ -66,6 +80,9 @@ export function createAuthService(getClient) {
 const authService = createAuthService(requireSupabase);
 
 export const signIn = (...args) => authService.signIn(...args);
+export const requestPasswordReset = (...args) =>
+  authService.requestPasswordReset(...args);
+export const updatePassword = (...args) => authService.updatePassword(...args);
 export const signOut = () => authService.signOut();
 export const getAccessProfile = (userId) =>
   authService.getAccessProfile(userId);

@@ -1,2 +1,5 @@
 [functions.create-contact-request]
 verify_jwt = false
+
+[functions.create-client-invitation]
+verify_jwt = true

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import Brand from "./Brand.jsx";
 
 const links = [
@@ -81,6 +82,7 @@ export default function SiteHeader() {
     <header className="app-header">
       <div className="app-header-inner">
         <Brand />
+        <Link className="mobile-client-link" to="/cliente">Área do cliente</Link>
         <button
           className="mobile-menu-button"
           ref={menuButtonRef}
@@ -102,6 +104,7 @@ export default function SiteHeader() {
           {links.map(([href, label]) => (
             <a key={href} href={href} onClick={navigateToSection}>{label}</a>
           ))}
+          <Link className="client-login-link" to="/cliente" onClick={closeMenu}>Área do cliente</Link>
           <a className="primary-button nav-contact" href="#contato" onClick={navigateToSection}>Agendar reunião <span aria-hidden="true">↗</span></a>
         </nav>
       </div>

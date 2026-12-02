@@ -19,6 +19,30 @@ test("passes credentials to Supabase Auth and returns its session result", async
   assert.deepEqual(credentials, { email: "person@example.com", password: "password" });
 });
 
+test("requests password recovery with a configured redirect and updates the password", async () => {
+  const calls = [];
+  const service = createAuthService(() => ({
+    auth: {
+      resetPasswordForEmail: async (...args) => {
+        calls.push(["resetPasswordForEmail", ...args]);
+        return { error: null };
+      },
+      updateUser: async (...args) => {
+        calls.push(["updateUser", ...args]);
+        return { error: null };
+      },
+    },
+  }));
+
+  await service.requestPasswordReset("person@example.com", "https://example.com/cliente?recovery=1");
+  await service.updatePassword("a-new-secure-password");
+
+  assert.deepEqual(calls, [
+    ["resetPasswordForEmail", "person@example.com", { redirectTo: "https://example.com/cliente?recovery=1" }],
+    ["updateUser", { password: "a-new-secure-password" }],
+  ]);
+});
+
 test("requires both Supabase access checks and resolves the authorized profile", async () => {
   const calls = [];
   const results = {
@@ -51,6 +75,27 @@ test("requires both Supabase access checks and resolves the authorized profile",
     { table: "clients", columns: "id, name, email" },
     { column: "auth_user_id", value: "user-1" },
   ]);
+});
+
+test("does not query client profiles for an administrator", async () => {
+  const tables = [];
+  const service = createAuthService(() => ({
+    from(table) {
+      tables.push(table);
+      return {
+        select() {
+          return {
+            eq() {
+              return { maybeSingle: async () => ({ data: { user_id: "admin-1" }, error: null }) };
+            },
+          };
+        },
+      };
+    },
+  }));
+
+  assert.deepEqual(await service.getAccessProfile("admin-1"), { role: "admin", client: null });
+  assert.deepEqual(tables, ["admin_users"]);
 });
 
 test("does not query permissions without an authenticated user id", async () => {

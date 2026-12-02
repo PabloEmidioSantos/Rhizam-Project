@@ -43,12 +43,15 @@ A aplicação exige a configuração de:
 - Chave pública publishable ou anon.
 - Migration versionada.
 - Edge Function `create-contact-request`.
+- Edge Function autenticada `create-client-invitation` para convidar clientes pelo painel.
 - Secret `CORS_ALLOW_ORIGIN`.
 - Secret `CONTACT_RATE_LIMIT_SECRET`.
+- Secret `CLIENT_INVITE_REDIRECT_URL`, definido como a URL pública `https://seu-dominio/cliente?setup=1` e incluído na lista de redirecionamentos permitidos em Authentication > URL Configuration; inclua também `https://seu-dominio/cliente?recovery=1` para recuperação de senha.
 - Contas administrativas e vínculos de clientes.
 
 Nunca coloque `service_role`, `sb_secret_*` ou segredos privados em variáveis `VITE_*`.
 
 As regras efetivas de autorização são aplicadas por Row Level Security no PostgreSQL.
+Configure o envio de e-mails do Supabase Auth (SMTP) e publique a função de convites com `npm run functions:deploy:clients`. Ela exige uma sessão administrativa válida e usa `SUPABASE_SERVICE_ROLE_KEY` somente no servidor.
 
 Antes de qualquer alteração no banco remoto, execute [supabase/audit_schema.sql](./supabase/audit_schema.sql) no SQL Editor e revise tabelas, colunas, funções, triggers, grants e políticas. O SQL aditivo em `supabase/manual/202612010001_incremental_schema.sql` é apenas uma proposta para revisão manual; não execute a migration inicial novamente nem aplique este script sem comparar os resultados da auditoria.

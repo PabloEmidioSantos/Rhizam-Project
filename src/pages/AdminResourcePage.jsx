@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useAsyncData } from "../hooks/useAsyncData.js";
 import { getErrorMessage } from "../lib/errors.js";
-import { listClients, createClient, updateClient, deleteClient } from "../services/clientService.js";
+import { listClients, createClient, updateClient, deleteClient, inviteClient } from "../services/clientService.js";
 import { listContactRequests, updateContactRequest, deleteContactRequest } from "../services/contactRequestService.js";
 import { listProjects, createProject, updateProject, deleteProject } from "../services/projectService.js";
 import { listProjectUpdates, createProjectUpdate, updateProjectUpdate, deleteProjectUpdate } from "../services/projectUpdateService.js";
@@ -23,9 +23,8 @@ const resourceDefinitions = {
       { key: "name", label: "Nome", required: true, maxLength: 160 },
       { key: "email", label: "E-mail", type: "email", required: true, maxLength: 254 },
       { key: "company", label: "Empresa", maxLength: 160 },
-      { key: "auth_user_id", label: "ID do usuário Auth (opcional)", help: "Crie ou convide o usuário pelo Supabase Auth; cole aqui o UUID para liberar a área do cliente.", pattern: "^[0-9a-fA-F-]{36}$" },
     ],
-    columns: [["name", "Nome"], ["email", "E-mail"], ["company", "Empresa"], ["auth_user_id", "Usuário vinculado"]],
+    columns: [["name", "Nome"], ["email", "E-mail"], ["company", "Empresa"], ["auth_user_id", "Conta"]],
   },
   projects: {
     title: "Projetos e portfólio",
@@ -95,6 +94,7 @@ function AdminResourceContent({ resourceKey }) {
   const [saving, setSaving] = useState(false);
   const [mutating, setMutating] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const [invitingId, setInvitingId] = useState(null);
   const mutationInProgress = useRef(false);
   const records = data?.records ?? [];
   const totalCount = data?.count ?? 0;
@@ -139,12 +139,25 @@ function AdminResourceContent({ resourceKey }) {
 
     try {
       const creating = editing === "new";
-      if (creating) await service.create(payload);
-      else await service.update(editing, payload);
+      if (creating) {
+        const record = await service.create(payload);
+        if (resourceKey === "clients") {
+          try {
+            await inviteClient(record.id);
+          } catch (inviteError) {
+            setEditing(null);
+            if (page === 0) await reload();
+            else setPage(0);
+            throw new Error(`O cliente foi cadastrado, mas o convite não foi enviado: ${getErrorMessage(inviteError)}. Use “Convidar novamente” na lista.`);
+          }
+        }
+      } else {
+        await service.update(editing, payload);
+      }
       setEditing(null);
       if (creating) setPage(0);
       await reload();
-      setOperationFeedback("Registro salvo com sucesso.");
+      setOperationFeedback(creating && resourceKey === "clients" ? "Cliente cadastrado e convite enviado." : "Registro salvo com sucesso.");
     } catch (saveError) {
       setFormError(getErrorMessage(saveError, "Não foi possível salvar. Verifique os dados e as permissões."));
     } finally {
@@ -176,6 +189,26 @@ function AdminResourceContent({ resourceKey }) {
     }
   }
 
+  async function handleInvite(row) {
+    if (mutationInProgress.current) return;
+    mutationInProgress.current = true;
+    setMutating(true);
+    setInvitingId(row.id);
+    setOperationFeedback("");
+    setFormError("");
+    try {
+      await inviteClient(row.id);
+      await reload();
+      setOperationFeedback(`Convite enviado para ${row.email}.`);
+    } catch (inviteError) {
+      setFormError(getErrorMessage(inviteError, "Não foi possível enviar o convite."));
+    } finally {
+      mutationInProgress.current = false;
+      setMutating(false);
+      setInvitingId(null);
+    }
+  }
+
   return (
     <section>
       <div className="admin-page-heading"><div><p className="admin-label">GERENCIAMENTO</p><h1>{definition.title}</h1><p>As alterações são salvas no banco de dados do Supabase.</p></div><div className="admin-actions"><button className="subtle-button" type="button" onClick={reload} disabled={loading || mutating}>Atualizar</button>{definition.canCreate !== false && <button className="primary-button" type="button" onClick={startCreate} disabled={mutating}>Novo registro +</button>}</div></div>
@@ -185,7 +218,7 @@ function AdminResourceContent({ resourceKey }) {
       {loading && <LoadingState />}
       {error && <Feedback>{error}</Feedback>}
       {!loading && !error && !records.length && <p className="empty-state">Nenhum registro encontrado.</p>}
-      {!loading && !error && Boolean(records.length) && <><div className="data-table-wrap" role="region" aria-label={`Tabela: ${definition.title}`} tabIndex={0}><table className="data-table"><thead><tr>{definition.columns.map(([key, label]) => <th key={key}>{label}</th>)}<th>Ações</th></tr></thead><tbody>{records.map((row) => <tr key={row.id}>{definition.columns.map(([key]) => <td key={key} className={key === "message" || key === "body" ? "long-cell" : ""}>{formatValue(row[key], key)}</td>)}<td><div className="table-actions"><button type="button" onClick={() => startEdit(row)} disabled={mutating}>Editar</button><button type="button" onClick={() => void handleDelete(row)} disabled={mutating}>{deletingId === row.id ? "Excluindo…" : "Excluir"}</button></div></td></tr>)}</tbody></table></div><div className="table-pagination"><span>Exibindo {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalCount)} de {totalCount}</span><div><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage - 1)} disabled={page === 0 || loading}>Anterior</button><span aria-live="polite">Página {page + 1} de {totalPages}</span><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage + 1)} disabled={page + 1 >= totalPages || loading}>Próxima</button></div></div></>}
+      {!loading && !error && Boolean(records.length) && <><div className="data-table-wrap" role="region" aria-label={`Tabela: ${definition.title}`} tabIndex={0}><table className="data-table"><thead><tr>{definition.columns.map(([key, label]) => <th key={key}>{label}</th>)}<th>Ações</th></tr></thead><tbody>{records.map((row) => <tr key={row.id}>{definition.columns.map(([key]) => <td key={key} className={key === "message" || key === "body" ? "long-cell" : ""}>{key === "auth_user_id" ? (row.auth_user_id ? "Vinculada" : "Convite pendente") : formatValue(row[key], key)}</td>)}<td><div className="table-actions">{resourceKey === "clients" && !row.auth_user_id && <button type="button" onClick={() => void handleInvite(row)} disabled={mutating}>{invitingId === row.id ? "Enviando…" : "Convidar novamente"}</button>}<button type="button" onClick={() => startEdit(row)} disabled={mutating}>Editar</button><button type="button" onClick={() => void handleDelete(row)} disabled={mutating}>{deletingId === row.id ? "Excluindo…" : "Excluir"}</button></div></td></tr>)}</tbody></table></div><div className="table-pagination"><span>Exibindo {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalCount)} de {totalCount}</span><div><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage - 1)} disabled={page === 0 || loading}>Anterior</button><span aria-live="polite">Página {page + 1} de {totalPages}</span><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage + 1)} disabled={page + 1 >= totalPages || loading}>Próxima</button></div></div></>}
     </section>
   );
 }

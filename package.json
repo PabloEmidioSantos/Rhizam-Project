@@ -13,7 +13,8 @@
     "lint": "eslint .",
     "test": "node --test",
     "db:push": "supabase db push",
-    "functions:deploy": "supabase functions deploy create-contact-request --no-verify-jwt"
+    "functions:deploy": "supabase functions deploy create-contact-request --no-verify-jwt",
+    "functions:deploy:clients": "supabase functions deploy create-client-invitation"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.57.4",

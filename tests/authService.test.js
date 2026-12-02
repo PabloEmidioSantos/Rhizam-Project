@@ -1,7 +1,59 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAuthService } from "../src/services/authService.js";
-import { getSignInErrorMessage } from "../src/lib/errors.js";
+import { getSignInErrorMessage, getSignUpErrorMessage } from "../src/lib/errors.js";
+
+test("signs up with a confirmation redirect, display name, and CAPTCHA token", async () => {
+  let credentials;
+  const result = { user: { id: "user-1", identities: [{}] }, session: null };
+  const service = createAuthService(() => ({
+    auth: {
+      signUp: async (input) => {
+        credentials = input;
+        return { data: result, error: null };
+      },
+    },
+  }));
+
+  assert.equal(await service.signUp({
+    email: "person@example.com",
+    password: "a-secure-password",
+    name: "Person Name",
+    captchaToken: "turnstile-token",
+    emailRedirectTo: "https://example.com/cliente?complete=1",
+  }), result);
+  assert.deepEqual(credentials, {
+    email: "person@example.com",
+    password: "a-secure-password",
+    options: {
+      data: { full_name: "Person Name" },
+      emailRedirectTo: "https://example.com/cliente?complete=1",
+      captchaToken: "turnstile-token",
+    },
+  });
+});
+
+test("resends signup confirmation with CAPTCHA and a safe callback", async () => {
+  let credentials;
+  const service = createAuthService(() => ({
+    auth: {
+      resend: async (input) => {
+        credentials = input;
+        return { data: {}, error: null };
+      },
+    },
+  }));
+
+  await service.resendSignupConfirmation("person@example.com", "turnstile-token", "https://example.com/cliente?complete=1");
+  assert.deepEqual(credentials, {
+    type: "signup",
+    email: "person@example.com",
+    options: {
+      captchaToken: "turnstile-token",
+      emailRedirectTo: "https://example.com/cliente?complete=1",
+    },
+  });
+});
 
 test("passes credentials to Supabase Auth and returns its session result", async () => {
   let credentials;
@@ -108,4 +160,7 @@ test("does not query permissions without an authenticated user id", async () => 
 test("shows safe authentication feedback instead of raw provider errors", () => {
   assert.equal(getSignInErrorMessage({ code: "invalid_credentials", message: "provider detail" }), "E-mail ou senha inválidos.");
   assert.equal(getSignInErrorMessage({ message: "provider detail" }), "Não foi possível iniciar a sessão. Verifique a conexão e tente novamente.");
+  assert.equal(getSignUpErrorMessage({ code: "weak_password" }), "A senha não atende aos requisitos configurados no Supabase. Escolha uma senha mais forte e tente novamente.");
+  assert.equal(getSignUpErrorMessage({ code: "user_already_exists" }), "Este e-mail já possui uma conta. Entre ou use “Esqueci minha senha”.");
+  assert.equal(getSignUpErrorMessage({ code: "captcha_failed" }), "A verificação antirobô expirou ou não foi validada. Tente novamente.");
 });

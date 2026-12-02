@@ -208,6 +208,7 @@ summary:focus-visible {
 .contact-form input,
 .contact-form textarea,
 .auth-form input,
+.auth-form textarea,
 .record-form input,
 .record-form textarea,
 .record-form select {
@@ -252,12 +253,26 @@ summary:focus-visible {
 .auth-card > p:not(.eyebrow) { color: #697079; font-size: 11px; line-height: 1.8; }
 .auth-form { display: grid; gap: 12px; margin-top: 22px; }
 .auth-form label { display: grid; gap: 7px; color: #30343a; font-size: 10px; font-weight: 700; }
+.auth-form textarea { min-height: 100px; resize: vertical; }
 .auth-form .primary-button { width: 100%; }
 .auth-back-link { display: inline-block; margin-top: 20px; color: #697079; font-size: 10px; }
 .text-button { border: 0; padding: 0; color: var(--blue); background: none; font-size: 10px; text-decoration: underline; cursor: pointer; }
 
 .client-area { display: block; min-height: 100vh; padding: 24px max(20px, calc((100% - 1000px) / 2)); background: #f4f5f6; }
 .client-area-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 44px; }
+.client-entry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 430px)); justify-content: center; gap: 20px; }
+.client-signup-promo { display: grid; align-content: center; gap: 14px; border: 1px solid #d9dde2; padding: 34px; background: var(--white); }
+.client-signup-promo .eyebrow { margin-bottom: 0; color: var(--blue); }
+.client-signup-promo h2 { margin: 0; font-size: clamp(24px, 3vw, 32px); line-height: 1.15; letter-spacing: -.04em; }
+.client-signup-promo .primary-button { justify-self: start; }
+.client-onboarding-card { width: min(100%, 560px); margin-inline: auto; }
+.client-onboarding-card h1 { margin-bottom: 10px; }
+.turnstile-field { display: grid; justify-items: start; }
+.pending-registration { display: grid; gap: 8px; border-top: 1px solid #e7e9ec; margin-top: 12px; padding-top: 14px; }
+.pending-registration p, .onboarding-privacy-note { color: #697079; font-size: 10px; line-height: 1.7; }
+.onboarding-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
+.onboarding-privacy-note { margin: 0; }
+.onboarding-back-button { justify-self: start; }
 .client-dashboard { max-width: 1000px; margin-inline: auto; }
 .client-dashboard h1 { margin: 0; font-size: clamp(30px, 5vw, 44px); letter-spacing: -.05em; }
 .client-dashboard > div > p:last-child { color: #697079; font-size: 11px; }
@@ -293,7 +308,7 @@ summary:focus-visible {
 .admin-actions { display: flex; gap: 10px; }
 .subtle-button { min-height: 44px; border: 1px solid #c7ccd2; padding: 0 12px; color: #34373b; background: var(--white); font-size: 9px; cursor: pointer; }
 .admin-main .primary-button { min-height: 44px; font-size: 9px; }
-.metric-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 22px 0; }
+.metric-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin: 22px 0; }
 .metric-grid article { display: grid; gap: 8px; border: 1px solid #dde0e4; padding: 20px; background: var(--white); }
 .metric-grid span { color: #697079; font-size: 10px; }
 .metric-grid strong { color: var(--blue); font-size: 28px; font-weight: 600; }
@@ -339,6 +354,7 @@ summary:focus-visible {
   .about-layout { gap: 40px; }
   .admin-app { grid-template-columns: 205px 1fr; }
   .admin-main { padding: 24px; }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .data-table { min-width: 750px; }
   .partner-carousel-track { gap: 12px; }
 }
@@ -400,6 +416,9 @@ summary:focus-visible {
   .footer-identity { grid-column: 1 / -1; }
   .site-footer-bottom { align-items: flex-start; flex-direction: column; }
   .auth-card { padding: 25px; }
+  .client-entry-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .client-signup-promo { padding: 25px; }
+  .client-signup-promo .primary-button, .onboarding-actions .primary-button { width: 100%; }
   .client-area-header { margin-bottom: 30px; }
   .client-project-card { padding: 16px; }
   .admin-app { display: block; }

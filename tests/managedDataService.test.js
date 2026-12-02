@@ -52,3 +52,35 @@ test("rejects invalid pagination and reports failed queries", async () => {
   assert.equal(clientRequested, false);
   await assert.rejects(service.listManagedRecords("clients"), { message: "Não foi possível carregar os registros." });
 });
+
+test("lists only review projects for the separate client proposal queue", async () => {
+  const calls = [];
+  const service = createManagedDataService(() => ({
+    from(table) {
+      calls.push(["from", table]);
+      return {
+        select(columns, options) {
+          calls.push(["select", columns, options]);
+          return this;
+        },
+        eq(column, value) {
+          calls.push(["eq", column, value]);
+          return this;
+        },
+        order(column, options) {
+          calls.push(["order", column, options]);
+          return this;
+        },
+        range(from, to) {
+          calls.push(["range", from, to]);
+          return Promise.resolve({ data: [], count: 0, error: null });
+        },
+      };
+    },
+  }));
+
+  assert.deepEqual(await service.listManagedRecords("projectRequests"), { records: [], count: 0 });
+  assert.deepEqual(calls[0], ["from", "projects"]);
+  assert.deepEqual(calls[2], ["eq", "status", "review"]);
+  assert.match(calls[1][1], /client:clients\(name, company\)/);
+});

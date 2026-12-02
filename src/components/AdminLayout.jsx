@@ -6,6 +6,7 @@ import { signOut } from "../services/authService.js";
 const adminLinks = [
   ["/admin", "Visão geral", true],
   ["/admin/requests", "Solicitações"],
+  ["/admin/project-requests", "Solicitações de projetos"],
   ["/admin/clients", "Clientes"],
   ["/admin/projects", "Projetos e portfólio"],
   ["/admin/updates", "Atualizações"],

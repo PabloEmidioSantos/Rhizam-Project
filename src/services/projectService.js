@@ -3,6 +3,7 @@ import { getSupabaseErrorMessage } from "../lib/supabaseErrors.js";
 import { createManagedRecord, deleteManagedRecord, listManagedRecords, updateManagedRecord } from "./managedDataService.js";
 
 export const listProjects = (options) => listManagedRecords("projects", options);
+export const listProjectRequests = (options) => listManagedRecords("projectRequests", options);
 export const createProject = (payload) => createManagedRecord("projects", payload);
 export const updateProject = (id, payload) => updateManagedRecord("projects", id, payload);
 export const deleteProject = (id) => deleteManagedRecord("projects", id);

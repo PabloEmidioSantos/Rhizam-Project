@@ -10,9 +10,13 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(Boolean(supabase));
   const [sessionReady, setSessionReady] = useState(!supabase);
   const [error, setError] = useState(supabaseConfigError);
+  const [profileVersion, setProfileVersion] = useState(0);
 
   const profileRequest = useRef(0);
   const authEventVersion = useRef(0);
+  const refreshProfile = useCallback(() => {
+    setProfileVersion((version) => version + 1);
+  }, []);
 
   const applySession = useCallback((nextSession) => {
     const userId = nextSession?.user?.id ?? null;
@@ -164,7 +168,7 @@ const { data: listener } = supabase.auth.onAuthStateChange(
         profileRequest.current += 1;
       }
     };
-  }, [session?.user?.id, sessionReady]);
+  }, [session?.user?.id, session?.access_token, sessionReady, profileVersion]);
 
   const value = {
     session,
@@ -172,6 +176,7 @@ const { data: listener } = supabase.auth.onAuthStateChange(
     loading,
     error,
     setError,
+    refreshProfile,
   };
 
   return (

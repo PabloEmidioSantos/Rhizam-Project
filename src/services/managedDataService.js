@@ -4,7 +4,8 @@ import { getSupabaseErrorMessage } from "../lib/supabaseErrors.js";
 const resources = {
   clients: { table: "clients", columns: "id, auth_user_id, name, email, company, created_at", order: "created_at" },
   requests: { table: "contact_requests", columns: "id, name, email, company, message, status, created_at", order: "created_at" },
-  projects: { table: "projects", columns: "id, client_id, title, description, public_summary, status, progress, is_portfolio, created_at", order: "created_at" },
+  projects: { table: "projects", columns: "id, client_id, title, description, public_summary, status, progress, is_portfolio, created_at, client:clients(name, company)", order: "created_at" },
+  projectRequests: { table: "projects", columns: "id, client_id, title, description, status, progress, created_at, client:clients(name, company)", order: "created_at", filters: [["status", "review"]] },
   updates: { table: "project_updates", columns: "id, project_id, title, body, is_visible_to_client, created_at", order: "created_at" },
 };
 
@@ -27,8 +28,12 @@ export function createManagedDataService(getClient) {
       }
 
       const config = getResourceConfig(name);
-      const { data, error, count } = await getClient().from(config.table)
-        .select(config.columns, { count: "exact" })
+      let query = getClient().from(config.table)
+        .select(config.columns, { count: "exact" });
+      for (const [column, value] of config.filters ?? []) {
+        query = query.eq(column, value);
+      }
+      const { data, error, count } = await query
         .order(config.order, { ascending: false })
         .range(from, to);
       if (error) throw new Error(getSupabaseErrorMessage(error, "Não foi possível carregar os registros."));

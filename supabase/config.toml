@@ -3,3 +3,6 @@ verify_jwt = false
 
 [functions.create-client-invitation]
 verify_jwt = true
+
+[functions.complete-client-onboarding]
+verify_jwt = true

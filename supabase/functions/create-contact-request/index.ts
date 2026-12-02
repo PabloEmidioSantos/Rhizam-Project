@@ -1,4 +1,5 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
+import { readJsonBody } from "../_shared/readJsonBody.js";
 
 const allowedOrigins = (Deno.env.get("CORS_ALLOW_ORIGIN") ?? "")
   .split(",")
@@ -49,41 +50,6 @@ function validate(body: unknown) {
   if (company.length > 160 || message.length < 10 || message.length > 5000) return null;
   if (typeof data.website === "string" && data.website.trim()) return { honeypot: true };
   return { name, email, company: company || null, message };
-}
-
-async function readJsonBody(request: Request) {
-  const maxBytes = 16_384;
-  const contentLength = Number(request.headers.get("content-length") ?? 0);
-  if (contentLength > maxBytes) return { error: "too_large" as const };
-
-  const reader = request.body?.getReader();
-  if (!reader) return { error: "invalid" as const };
-  const chunks: Uint8Array[] = [];
-  let totalBytes = 0;
-
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    totalBytes += value.byteLength;
-    if (totalBytes > maxBytes) {
-      await reader.cancel();
-      return { error: "too_large" as const };
-    }
-    chunks.push(value);
-  }
-
-  const bytes = new Uint8Array(totalBytes);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
-  try {
-    return { body: JSON.parse(new TextDecoder().decode(bytes)) as unknown };
-  } catch {
-    return { error: "invalid" as const };
-  }
 }
 
 Deno.serve(async (request: Request) => {

@@ -3,6 +3,34 @@ import { requireSupabase } from "../lib/supabase.js";
 
 export function createAuthService(getClient) {
   return {
+    async signUp({ email, password, name, captchaToken, emailRedirectTo }) {
+      const { data, error } = await getClient().auth.signUp({
+        email,
+        password,
+        options: {
+          data: { full_name: name },
+          emailRedirectTo,
+          captchaToken,
+        },
+      });
+
+      if (error) throw error;
+
+      return data;
+    },
+
+    async resendSignupConfirmation(email, captchaToken, emailRedirectTo) {
+      const { data, error } = await getClient().auth.resend({
+        type: "signup",
+        email,
+        options: { captchaToken, emailRedirectTo },
+      });
+
+      if (error) throw error;
+
+      return data;
+    },
+
     async signIn(email, password) {
       const { data, error } = await getClient().auth.signInWithPassword({
         email,
@@ -79,6 +107,9 @@ export function createAuthService(getClient) {
 
 const authService = createAuthService(requireSupabase);
 
+export const signUp = (...args) => authService.signUp(...args);
+export const resendSignupConfirmation = (...args) =>
+  authService.resendSignupConfirmation(...args);
 export const signIn = (...args) => authService.signIn(...args);
 export const requestPasswordReset = (...args) =>
   authService.requestPasswordReset(...args);

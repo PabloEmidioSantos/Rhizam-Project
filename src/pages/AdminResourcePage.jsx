@@ -4,7 +4,7 @@ import { useAsyncData } from "../hooks/useAsyncData.js";
 import { getErrorMessage } from "../lib/errors.js";
 import { listClients, createClient, updateClient, deleteClient, inviteClient } from "../services/clientService.js";
 import { listContactRequests, updateContactRequest, deleteContactRequest } from "../services/contactRequestService.js";
-import { listProjects, createProject, updateProject, deleteProject } from "../services/projectService.js";
+import { listProjects, listProjectRequests, createProject, updateProject, deleteProject } from "../services/projectService.js";
 import { listProjectUpdates, createProjectUpdate, updateProjectUpdate, deleteProjectUpdate } from "../services/projectUpdateService.js";
 import { Feedback, LoadingState } from "../components/Feedback.jsx";
 
@@ -38,7 +38,17 @@ const resourceDefinitions = {
       { key: "progress", label: "Andamento (%)", type: "number", required: true, min: 0, max: 100 },
       { key: "is_portfolio", label: "Publicar no portfólio", type: "checkbox" },
     ],
-    columns: [["title", "Projeto"], ["client_id", "Cliente"], ["status", "Status"], ["progress", "Andamento"], ["is_portfolio", "Portfólio"]],
+    columns: [["title", "Projeto"], ["client", "Cliente / empresa"], ["description", "Descrição"], ["status", "Status"], ["progress", "Andamento"], ["is_portfolio", "Portfólio"]],
+  },
+  "project-requests": {
+    title: "Solicitações de projetos",
+    resource: "project-requests",
+    fields: [
+      { key: "status", label: "Status da análise", type: "select", required: true, options: ["review", "planning", "in_progress", "paused", "completed"] },
+      { key: "progress", label: "Andamento (%)", type: "number", required: true, min: 0, max: 100 },
+    ],
+    columns: [["client", "Cliente / empresa"], ["title", "Projeto"], ["description", "Descrição"], ["status", "Status"], ["progress", "Andamento"], ["created_at", "Recebida"]],
+    canCreate: false,
   },
   updates: {
     title: "Atualizações de projetos",
@@ -57,6 +67,7 @@ const resourceServices = {
   requests: { list: listContactRequests, update: updateContactRequest, delete: deleteContactRequest },
   clients: { list: listClients, create: createClient, update: updateClient, delete: deleteClient },
   projects: { list: listProjects, create: createProject, update: updateProject, delete: deleteProject },
+  "project-requests": { list: listProjectRequests, update: updateProject, delete: deleteProject },
   updates: { list: listProjectUpdates, create: createProjectUpdate, update: updateProjectUpdate, delete: deleteProjectUpdate },
 };
 
@@ -68,7 +79,16 @@ function formatValue(value, key) {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "boolean") return value ? "Sim" : "Não";
   if (key === "created_at") return new Date(value).toLocaleString("pt-BR");
+  if (key === "client" && typeof value === "object") {
+    return [value.name, value.company].filter(Boolean).join(" · ") || "—";
+  }
+  if (key === "status" && value === "review") return "Aguardando análise";
   return String(value);
+}
+
+function formatOption(value) {
+  if (value === "review") return "Aguardando análise";
+  return value.replaceAll("_", " ");
 }
 
 const PAGE_SIZE = 25;
@@ -214,11 +234,11 @@ function AdminResourceContent({ resourceKey }) {
       <div className="admin-page-heading"><div><p className="admin-label">GERENCIAMENTO</p><h1>{definition.title}</h1><p>As alterações são salvas no banco de dados do Supabase.</p></div><div className="admin-actions"><button className="subtle-button" type="button" onClick={reload} disabled={loading || mutating}>Atualizar</button>{definition.canCreate !== false && <button className="primary-button" type="button" onClick={startCreate} disabled={mutating}>Novo registro +</button>}</div></div>
       <Feedback>{formError}</Feedback>
       <Feedback kind="success">{operationFeedback}</Feedback>
-      {editing && <form className="record-form" onSubmit={handleSave}><div className="record-form-heading"><h2>{editing === "new" ? "Novo registro" : "Editar registro"}</h2><button className="subtle-button" type="button" onClick={() => setEditing(null)} disabled={saving}>Fechar</button></div><div className="record-fields">{definition.fields.map((field) => <label className={field.type === "checkbox" ? "checkbox-field" : ""} key={field.key}>{field.type === "checkbox" ? <><input type="checkbox" checked={Boolean(values[field.key])} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.checked })} />{field.label}</> : <>{field.label}{field.type === "select" ? <select required={field.required} value={values[field.key] ?? ""} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}><option value="">Selecione…</option>{field.options.map((option) => <option value={option} key={option}>{option.replaceAll("_", " ")}</option>)}</select> : field.type === "textarea" ? <textarea value={values[field.key] ?? ""} required={field.required} minLength={field.minLength} maxLength={field.maxLength} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} /> : <input type={field.type ?? "text"} value={values[field.key] ?? ""} required={field.required} min={field.min} max={field.max} maxLength={field.maxLength} pattern={field.pattern} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} />}{field.help && <small>{field.help}</small>}</>}</label>)}</div><button className="primary-button" type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar"}</button></form>}
+      {editing && <form className="record-form" onSubmit={handleSave}><div className="record-form-heading"><h2>{editing === "new" ? "Novo registro" : "Editar registro"}</h2><button className="subtle-button" type="button" onClick={() => setEditing(null)} disabled={saving}>Fechar</button></div><div className="record-fields">{definition.fields.map((field) => <label className={field.type === "checkbox" ? "checkbox-field" : ""} key={field.key}>{field.type === "checkbox" ? <><input type="checkbox" checked={Boolean(values[field.key])} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.checked })} />{field.label}</> : <>{field.label}{field.type === "select" ? <select required={field.required} value={values[field.key] ?? ""} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })}><option value="">Selecione…</option>{field.options.map((option) => <option value={option} key={option}>{formatOption(option)}</option>)}</select> : field.type === "textarea" ? <textarea value={values[field.key] ?? ""} required={field.required} minLength={field.minLength} maxLength={field.maxLength} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} /> : <input type={field.type ?? "text"} value={values[field.key] ?? ""} required={field.required} min={field.min} max={field.max} maxLength={field.maxLength} pattern={field.pattern} disabled={saving} onChange={(event) => setValues({ ...values, [field.key]: event.target.value })} />}{field.help && <small>{field.help}</small>}</>}</label>)}</div><button className="primary-button" type="submit" disabled={saving}>{saving ? "Salvando…" : "Salvar"}</button></form>}
       {loading && <LoadingState />}
       {error && <Feedback>{error}</Feedback>}
       {!loading && !error && !records.length && <p className="empty-state">Nenhum registro encontrado.</p>}
-      {!loading && !error && Boolean(records.length) && <><div className="data-table-wrap" role="region" aria-label={`Tabela: ${definition.title}`} tabIndex={0}><table className="data-table"><thead><tr>{definition.columns.map(([key, label]) => <th key={key}>{label}</th>)}<th>Ações</th></tr></thead><tbody>{records.map((row) => <tr key={row.id}>{definition.columns.map(([key]) => <td key={key} className={key === "message" || key === "body" ? "long-cell" : ""}>{key === "auth_user_id" ? (row.auth_user_id ? "Vinculada" : "Convite pendente") : formatValue(row[key], key)}</td>)}<td><div className="table-actions">{resourceKey === "clients" && !row.auth_user_id && <button type="button" onClick={() => void handleInvite(row)} disabled={mutating}>{invitingId === row.id ? "Enviando…" : "Convidar novamente"}</button>}<button type="button" onClick={() => startEdit(row)} disabled={mutating}>Editar</button><button type="button" onClick={() => void handleDelete(row)} disabled={mutating}>{deletingId === row.id ? "Excluindo…" : "Excluir"}</button></div></td></tr>)}</tbody></table></div><div className="table-pagination"><span>Exibindo {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalCount)} de {totalCount}</span><div><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage - 1)} disabled={page === 0 || loading}>Anterior</button><span aria-live="polite">Página {page + 1} de {totalPages}</span><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage + 1)} disabled={page + 1 >= totalPages || loading}>Próxima</button></div></div></>}
+      {!loading && !error && Boolean(records.length) && <><div className="data-table-wrap" role="region" aria-label={`Tabela: ${definition.title}`} tabIndex={0}><table className="data-table"><thead><tr>{definition.columns.map(([key, label]) => <th key={key}>{label}</th>)}<th>Ações</th></tr></thead><tbody>{records.map((row) => <tr key={row.id}>{definition.columns.map(([key]) => <td key={key} className={["message", "body", "description", "client"].includes(key) ? "long-cell" : ""}>{key === "auth_user_id" ? (row.auth_user_id ? "Vinculada" : "Convite pendente") : formatValue(row[key], key)}</td>)}<td><div className="table-actions">{resourceKey === "clients" && !row.auth_user_id && <button type="button" onClick={() => void handleInvite(row)} disabled={mutating}>{invitingId === row.id ? "Enviando…" : "Convidar novamente"}</button>}<button type="button" onClick={() => startEdit(row)} disabled={mutating}>Editar</button><button type="button" onClick={() => void handleDelete(row)} disabled={mutating}>{deletingId === row.id ? "Excluindo…" : "Excluir"}</button></div></td></tr>)}</tbody></table></div><div className="table-pagination"><span>Exibindo {page * PAGE_SIZE + 1}–{Math.min((page + 1) * PAGE_SIZE, totalCount)} de {totalCount}</span><div><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage - 1)} disabled={page === 0 || loading}>Anterior</button><span aria-live="polite">Página {page + 1} de {totalPages}</span><button className="subtle-button" type="button" onClick={() => setPage((currentPage) => currentPage + 1)} disabled={page + 1 >= totalPages || loading}>Próxima</button></div></div></>}
     </section>
   );
 }

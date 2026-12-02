@@ -4,11 +4,20 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../hooks/useAuth.js";
 import SignInForm from "../components/SignInForm.jsx";
 import { LoadingState, Feedback } from "../components/Feedback.jsx";
+import ClientOnboardingForm from "../components/ClientOnboardingForm.jsx";
 import { useAsyncData } from "../hooks/useAsyncData.js";
 import { supabaseConfigError } from "../lib/supabase.js";
 import { getClientProjects } from "../services/projectService.js";
 import { getClientVisibleUpdates } from "../services/projectUpdateService.js";
 import { signOut, updatePassword } from "../services/authService.js";
+
+const projectStatusLabels = {
+  planning: "Em planejamento",
+  in_progress: "Em andamento",
+  review: "Aguardando análise",
+  completed: "Concluído",
+  paused: "Pausado",
+};
 
 function PasswordSetupForm({ recovery = false }) {
   const [password, setPassword] = useState("");
@@ -90,7 +99,8 @@ function ClientProjects({ clientId }) {
       {updatesState.error && <Feedback>{updatesState.error}</Feedback>}
       {projects.map((project) => (
         <article className="client-project-card" key={project.id}>
-          <div className="project-card-heading"><div><span className="admin-label">PROJETO</span><h2>{project.title}</h2></div><span className="status-pill">{project.status.replaceAll("_", " ")}</span></div>
+          <div className="project-card-heading"><div><span className="admin-label">PROJETO</span><h2>{project.title}</h2></div><span className="status-pill">{projectStatusLabels[project.status] ?? project.status.replaceAll("_", " ")}</span></div>
+          {project.status === "review" && <p className="feedback feedback-info">Sua proposta foi recebida e está aguardando análise da equipe RHIZAM.</p>}
           {project.description && <p>{project.description}</p>}
           <div className="progress-label"><span>Andamento</span><span>{project.progress}%</span></div>
           <progress value={project.progress} max="100">{project.progress}%</progress>
@@ -104,8 +114,9 @@ function ClientProjects({ clientId }) {
 }
 
 export default function ClientPage() {
-  const { session, profile, loading, error, setError } = useAuth();
+  const { session, profile, loading, error, setError, refreshProfile } = useAuth();
   const [searchParams] = useSearchParams();
+  const [showSignup, setShowSignup] = useState(false);
   const isRecovery = searchParams.get("recovery") === "1";
   const isPasswordSetup = searchParams.get("setup") === "1";
   async function handleSignOut() {
@@ -119,10 +130,17 @@ export default function ClientPage() {
     <main className="auth-page client-area">
       <div className="client-area-header"><Link className="auth-brand" to="/">RHIZAM <span>· ÁREA DO CLIENTE</span></Link>{session && <button className="text-button" type="button" onClick={handleSignOut}>Sair</button>}</div>
       {supabaseConfigError ? <section className="auth-card"><h1>Área do cliente</h1><p className="feedback feedback-error">{supabaseConfigError}</p></section>
-        : !session ? <section className="auth-card"><p className="eyebrow eyebrow-dark">Acesso individual</p><h1>Área do cliente</h1><p>Entre com a conta vinculada ao seu projeto.</p><Feedback>{error}</Feedback><SignInForm role="client" /></section>
+        : !session && loading ? <LoadingState label="Restaurando sua sessão…" />
+          : !session ? showSignup
+            ? <ClientOnboardingForm onBackToLogin={() => setShowSignup(false)} />
+            : <div className="client-entry-grid">
+              <section className="auth-card"><p className="eyebrow eyebrow-dark">Acesso individual</p><h1>Área do cliente</h1><p>Entre com a conta vinculada ao seu projeto.</p><Feedback>{error}</Feedback><SignInForm role="client" /></section>
+              <section className="client-signup-promo"><p className="eyebrow eyebrow-dark">AINDA NÃO TEM UMA CONTA?</p><h2>Crie sua conta e apresente seu projeto à Rhizam.</h2><button className="primary-button" type="button" onClick={() => setShowSignup(true)}>Criar conta e apresentar meu projeto</button></section>
+            </div>
           : loading ? <LoadingState label="Verificando permissões…" />
             : error && !profile?.role ? <section className="auth-card"><h1>Não foi possível verificar o acesso</h1><Feedback>{error}</Feedback></section>
-            : profile?.role !== "client" ? <section className="auth-card"><h1>Acesso não autorizado</h1><p>Esta conta não está vinculada a um perfil de cliente.</p></section>
+            : profile?.role === null ? <ClientOnboardingForm authenticatedUser={session.user} refreshProfile={refreshProfile} />
+              : profile?.role !== "client" ? <section className="auth-card"><h1>Acesso não autorizado</h1><p>Esta conta não está vinculada a um perfil de cliente.</p></section>
                 : isRecovery || isPasswordSetup ? <PasswordSetupForm recovery={isRecovery} />
               : <section className="client-dashboard"><div><p className="eyebrow eyebrow-dark">ÁREA DO CLIENTE</p><h1>Olá, {profile.client.name}</h1><p>Acompanhe os projetos e atualizações compartilhados com você.</p></div><ClientProjects key={profile.client.id} clientId={profile.client.id} /></section>}
     </main>

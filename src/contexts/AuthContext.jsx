@@ -34,14 +34,20 @@ export function AuthProvider({ children }) {
 
     let active = true;
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        if (!active) return;
+const { data: listener } = supabase.auth.onAuthStateChange(
+  (event, nextSession) => {
+    if (!active) return;
 
-        authEventVersion.current += 1;
-        applySession(nextSession);
-      }
-    );
+    authEventVersion.current += 1;
+
+    if (event === "TOKEN_REFRESHED") {
+      setSession(nextSession);
+      return;
+    }
+
+    applySession(nextSession);
+  }
+);
 
     const versionBeforeGetSession = authEventVersion.current;
 

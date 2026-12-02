@@ -93,8 +93,27 @@ $$;
 -- 4. INDICES
 -- =========================================================
 
-CREATE UNIQUE INDEX IF NOT EXISTS clients_auth_user_id_unique
-  ON public.clients(auth_user_id);
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+    FROM pg_index AS index_info
+    JOIN pg_attribute AS column_info
+      ON column_info.attrelid = index_info.indrelid
+      AND column_info.attname = 'auth_user_id'
+      AND NOT column_info.attisdropped
+    WHERE index_info.indrelid = 'public.clients'::regclass
+      AND index_info.indisunique
+      AND index_info.indisvalid
+      AND index_info.indnkeyatts = 1
+      AND index_info.indkey[0] = column_info.attnum
+      AND index_info.indexprs IS NULL
+      AND index_info.indpred IS NULL
+  ) THEN
+    EXECUTE 'CREATE UNIQUE INDEX clients_auth_user_id_unique ON public.clients(auth_user_id)';
+  END IF;
+END;
+$$;
 
 CREATE UNIQUE INDEX IF NOT EXISTS clients_email_lower_unique
   ON public.clients(lower(email));
@@ -258,27 +277,50 @@ ALTER TABLE public.contact_request_rate_limits ENABLE ROW LEVEL SECURITY;
 -- 10. SUBSTITUICAO DAS POLITICAS EXISTENTES
 -- =========================================================
 
+-- Substitui apenas politicas mantidas por este script. Politicas desconhecidas
+-- exigem revisao manual, pois politicas permissivas sao combinadas com OR.
+DO $$
+DECLARE
+  unexpected_policies text;
+BEGIN
+  SELECT string_agg(format('%I.%I', policy_row.tablename, policy_row.policyname), ', ')
+  INTO unexpected_policies
+  FROM pg_policies AS policy_row
+  WHERE policy_row.schemaname = 'public'
+    AND policy_row.tablename IN (
+      'admin_users',
+      'clients',
+      'contact_requests',
+      'contact_request_rate_limits',
+      'projects',
+      'project_updates'
+    )
+    AND (policy_row.tablename, policy_row.policyname) NOT IN (
+      ('admin_users', 'Users can read their own administrator assignment'),
+      ('clients', 'Admins manage clients'),
+      ('clients', 'Clients can read their own profile'),
+      ('contact_requests', 'Admins manage contact requests'),
+      ('projects', 'Clients read their own projects'),
+      ('projects', 'Admins manage projects'),
+      ('project_updates', 'Clients read updates shared with them'),
+      ('project_updates', 'Admins manage project updates')
+    );
 
+  IF unexpected_policies IS NOT NULL THEN
+    RAISE EXCEPTION 'Unexpected RLS policies require manual review: %', unexpected_policies
+      USING ERRCODE = '55000';
+  END IF;
+END;
+$$;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+DROP POLICY IF EXISTS "Users can read their own administrator assignment" ON public.admin_users;
+DROP POLICY IF EXISTS "Admins manage clients" ON public.clients;
+DROP POLICY IF EXISTS "Clients can read their own profile" ON public.clients;
+DROP POLICY IF EXISTS "Admins manage contact requests" ON public.contact_requests;
+DROP POLICY IF EXISTS "Clients read their own projects" ON public.projects;
+DROP POLICY IF EXISTS "Admins manage projects" ON public.projects;
+DROP POLICY IF EXISTS "Clients read updates shared with them" ON public.project_updates;
+DROP POLICY IF EXISTS "Admins manage project updates" ON public.project_updates;
 
 
 

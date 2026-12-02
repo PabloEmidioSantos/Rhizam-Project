@@ -42,9 +42,10 @@ export function createAuthService(getClient) {
       return data;
     },
 
-    async requestPasswordReset(email, redirectTo) {
+    async requestPasswordReset(email, redirectTo, captchaToken) {
       const { error } = await getClient().auth.resetPasswordForEmail(email, {
         redirectTo,
+        captchaToken,
       });
 
       if (error) throw error;

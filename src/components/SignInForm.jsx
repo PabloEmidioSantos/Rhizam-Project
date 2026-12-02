@@ -4,6 +4,9 @@ import { requestPasswordReset, signIn, signOut } from "../services/authService.j
 import { getSignInErrorMessage } from "../lib/errors.js";
 import { useAuth } from "../hooks/useAuth.js";
 import { Feedback } from "./Feedback.jsx";
+import TurnstileCaptcha from "./TurnstileCaptcha.jsx";
+
+const CAPTCHA_SITE_KEY = import.meta.env?.VITE_TURNSTILE_SITE_KEY?.trim() ?? "";
 
 export default function SignInForm({ role }) {
   const [email, setEmail] = useState("");
@@ -11,6 +14,9 @@ export default function SignInForm({ role }) {
   const [error, setError] = useState("");
   const [resetMessage, setResetMessage] = useState("");
   const [requestingReset, setRequestingReset] = useState(false);
+  const [passwordResetMode, setPasswordResetMode] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState("");
+  const [captchaVersion, setCaptchaVersion] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const submittingRef = useRef(false);
   const emailInputRef = useRef(null);
@@ -18,6 +24,11 @@ export default function SignInForm({ role }) {
   const navigate = useNavigate();
   const location = useLocation();
   const destination = role === "client" ? "/cliente" : "/admin";
+
+  function resetCaptcha() {
+    setCaptchaToken("");
+    setCaptchaVersion((version) => version + 1);
+  }
 
   async function handleWrongAccountSignOut() {
     try {
@@ -32,18 +43,52 @@ export default function SignInForm({ role }) {
 
     setError("");
     setResetMessage("");
+
+    if (!passwordResetMode) {
+      setPasswordResetMode(true);
+      if (!CAPTCHA_SITE_KEY) {
+        setError("A recuperação de senha está indisponível porque a proteção antirobô não está configurada.");
+      }
+      return;
+    }
+
+    if (!CAPTCHA_SITE_KEY) {
+      setError("A recuperação de senha está indisponível porque a proteção antirobô não está configurada.");
+      return;
+    }
+
+    if (!captchaToken) {
+      setError("Conclua a verificação antirobô antes de solicitar a recuperação.");
+      return;
+    }
+
     setRequestingReset(true);
     try {
       await requestPasswordReset(
         email.trim(),
         `${window.location.origin}/cliente?recovery=1`,
+        captchaToken,
       );
       setResetMessage("Se o e-mail estiver cadastrado, enviaremos um link para redefinir a senha.");
     } catch {
       setError("Não foi possível solicitar a redefinição agora. Tente novamente.");
     } finally {
       setRequestingReset(false);
+      resetCaptcha();
     }
+  }
+
+  function handleEmailChange(value) {
+    setEmail(value);
+    setResetMessage("");
+    if (captchaToken) resetCaptcha();
+  }
+
+  function cancelPasswordReset() {
+    setPasswordResetMode(false);
+    setError("");
+    setResetMessage("");
+    resetCaptcha();
   }
 
   if (profile?.role === role) {
@@ -95,13 +140,24 @@ export default function SignInForm({ role }) {
   return (
     <form className="auth-form" onSubmit={handleSubmit}>
       <label htmlFor="login-email">E-mail</label>
-      <input ref={emailInputRef} id="login-email" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setResetMessage(""); }} required maxLength={254} />
+      <input ref={emailInputRef} id="login-email" type="email" autoComplete="email" value={email} onChange={(event) => handleEmailChange(event.target.value)} required maxLength={254} />
       <label htmlFor="login-password">Senha</label>
       <input id="login-password" type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} required />
       <Feedback>{error}</Feedback>
       <Feedback kind="success">{resetMessage}</Feedback>
       <button className="primary-button" type="submit" disabled={submitting || requestingReset}>{submitting ? "Entrando…" : "Entrar"}</button>
-      {role === "client" && <button className="text-button" type="button" onClick={() => void handlePasswordReset()} disabled={submitting || requestingReset}>{requestingReset ? "Solicitando…" : "Esqueci minha senha"}</button>}
+      {role === "client" && !passwordResetMode && <button className="text-button" type="button" onClick={() => void handlePasswordReset()} disabled={submitting || requestingReset}>Esqueci minha senha</button>}
+      {role === "client" && passwordResetMode && (
+        <>
+          {CAPTCHA_SITE_KEY
+            ? <TurnstileCaptcha key={captchaVersion} siteKey={CAPTCHA_SITE_KEY} onToken={setCaptchaToken} />
+            : <Feedback>Configure VITE_TURNSTILE_SITE_KEY para habilitar a recuperação de senha.</Feedback>}
+          <button className="text-button" type="button" onClick={() => void handlePasswordReset()} disabled={submitting || requestingReset || !CAPTCHA_SITE_KEY || !captchaToken}>
+            {requestingReset ? "Solicitando…" : "Enviar link de recuperação"}
+          </button>
+          <button className="text-button" type="button" onClick={cancelPasswordReset} disabled={requestingReset}>Cancelar</button>
+        </>
+      )}
     </form>
   );
 }

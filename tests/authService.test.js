@@ -71,7 +71,7 @@ test("passes credentials to Supabase Auth and returns its session result", async
   assert.deepEqual(credentials, { email: "person@example.com", password: "password" });
 });
 
-test("requests password recovery with a configured redirect and updates the password", async () => {
+test("requests password recovery with a CAPTCHA token and configured redirect", async () => {
   const calls = [];
   const service = createAuthService(() => ({
     auth: {
@@ -86,11 +86,18 @@ test("requests password recovery with a configured redirect and updates the pass
     },
   }));
 
-  await service.requestPasswordReset("person@example.com", "https://example.com/cliente?recovery=1");
+  await service.requestPasswordReset(
+    "person@example.com",
+    "https://example.com/cliente?recovery=1",
+    "turnstile-token",
+  );
   await service.updatePassword("a-new-secure-password");
 
   assert.deepEqual(calls, [
-    ["resetPasswordForEmail", "person@example.com", { redirectTo: "https://example.com/cliente?recovery=1" }],
+    ["resetPasswordForEmail", "person@example.com", {
+      redirectTo: "https://example.com/cliente?recovery=1",
+      captchaToken: "turnstile-token",
+    }],
     ["updateUser", { password: "a-new-secure-password" }],
   ]);
 });

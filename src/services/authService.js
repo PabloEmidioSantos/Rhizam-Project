@@ -1,31 +1,63 @@
+
 import { requireSupabase } from "../lib/supabase.js";
 
 export function createAuthService(getClient) {
   return {
     async signIn(email, password) {
-      const { data, error } = await getClient().auth.signInWithPassword({ email, password });
+      const { data, error } = await getClient().auth.signInWithPassword({
+        email,
+        password,
+      });
+
       if (error) throw error;
+
       return data;
     },
+
     async signOut() {
       const { error } = await getClient().auth.signOut();
+
       if (error) throw error;
     },
+
     async getAccessProfile(userId) {
       if (typeof userId !== "string" || !userId) {
-        throw new Error("Não foi possível identificar a conta autenticada.");
+        throw new Error(
+          "Não foi possível identificar a conta autenticada."
+        );
       }
+
       const client = getClient();
-      const [adminResult, clientResult] = await Promise.all([
-        client.from("admin_users").select("user_id").eq("user_id", userId).maybeSingle(),
-        client.from("clients").select("id, name, email").eq("auth_user_id", userId).maybeSingle(),
-      ]);
-      if (adminResult.error) throw adminResult.error;
-      if (clientResult.error) throw clientResult.error;
+
+      // Primeiro verifica se o usuário é administrador.
+      const { data: adminData, error: adminError } = await client
+        .from("admin_users")
+        .select("user_id")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      if (adminError) throw adminError;
+
+      // Administradores não precisam consultar a tabela de clientes.
+      if (adminData) {
+        return {
+          role: "admin",
+          client: null,
+        };
+      }
+
+      // Só consulta clientes se o usuário não for administrador.
+      const { data: clientData, error: clientError } = await client
+        .from("clients")
+        .select("id, name, email")
+        .eq("auth_user_id", userId)
+        .maybeSingle();
+
+      if (clientError) throw clientError;
 
       return {
-        role: adminResult.data ? "admin" : clientResult.data ? "client" : null,
-        client: clientResult.data,
+        role: clientData ? "client" : null,
+        client: clientData,
       };
     },
   };
@@ -35,4 +67,5 @@ const authService = createAuthService(requireSupabase);
 
 export const signIn = (...args) => authService.signIn(...args);
 export const signOut = () => authService.signOut();
-export const getAccessProfile = (userId) => authService.getAccessProfile(userId);
+export const getAccessProfile = (userId) =>
+  authService.getAccessProfile(userId);
